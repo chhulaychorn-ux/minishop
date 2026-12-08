@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} - MiniShop{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto">
+  <a href="{{ url_for('admin_dashboard') }}" class="text-sm text-slate-500 hover:text-brand-800 transition inline-flex items-center gap-1 mb-4">
+    &larr; Back to dashboard
+  </a>
+
+  <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
+      <div>
+        <div class="flex items-center gap-3">
+          <h1 class="font-display text-2xl font-extrabold text-slate-900">Order #{{ order.id }}</h1>
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold {% if order.payment_status == 'paid' %}bg-emerald-100 text-emerald-700{% elif order.payment_status == 'pending' %}bg-amber-100 text-amber-800{% else %}bg-rose-100 text-rose-700{% endif %}">
+            {{ (order.payment_status or 'unknown')|capitalize }}
+          </span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">{{ order.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</p>
+      </div>
+
+      {% if order.payment_method == 'aba_payway' and order.payment_ref %}
+      <form method="post" action="{{ url_for('admin_sync_payway', order_id=order.id) }}">
+        <button class="bg-brand-900 text-white text-xs font-semibold px-4 py-2 rounded-xl hover:bg-brand-800 transition shadow-sm">
+          Sync with ABA PayWay
+        </button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="grid sm:grid-cols-2 gap-4 text-sm">
+      <div class="bg-slate-50 rounded-2xl p-4 space-y-1.5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Customer &amp; Shipping</p>
+        <p><strong class="text-slate-900">Customer:</strong> {{ order.customer_name }}</p>
+        <p><strong class="text-slate-900">Email:</strong> {{ order.email }}</p>
+        <p><strong class="text-slate-900">Phone:</strong> {{ order.phone }}</p>
+        <p class="whitespace-pre-line"><strong class="text-slate-900">Shipping address:</strong> {{ order.address }}</p>
+      </div>
+
+      <div class="bg-slate-50 rounded-2xl p-4 space-y-1.5">
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment Summary</p>
+        <p><strong class="text-slate-900">Method:</strong> {{ order.payment_text }}</p>
+        <p><strong class="text-slate-900">Status:</strong> {{ order.payment_status or '—' }}</p>
+        {% if order.payment_ref %}
+        <p><strong class="text-slate-900">Ref:</strong> <code class="font-mono text-xs bg-white border border-slate-200 px-1.5 py-0.5 rounded">{{ order.payment_ref }}</code></p>
+        {% endif %}
+        {% if order.payment_apv %}
+        <p><strong class="text-slate-900">APV:</strong> <code class="font-mono text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 px-1.5 py-0.5 rounded">{{ order.payment_apv }}</code></p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="border border-slate-200/80 rounded-2xl overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Item</th>
+            <th class="px-4 py-3">Unit price</th>
+            <th class="px-4 py-3">Qty</th>
+            <th class="px-4 py-3 text-right">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for it in order.items %}
+          <tr>
+            <td class="px-4 py-3 font-medium text-slate-900">{{ it.product_name }}</td>
+            <td class="px-4 py-3 text-slate-600">${{ '%.2f'|format(it.unit_price) }}</td>
+            <td class="px-4 py-3 text-slate-600">{{ it.quantity }}</td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900">${{ '%.2f'|format(it.subtotal) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot class="bg-slate-50/70 border-t border-slate-200/80">
+          <tr>
+            <td class="px-4 py-3 font-bold text-slate-900" colspan="3">Total</td>
+            <td class="px-4 py-3 text-right font-display text-lg font-extrabold text-brand-900">${{ '%.2f'|format(order.total) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    {% if order.transactions %}
+    <div>
+      <h2 class="font-display text-base font-bold text-slate-900 mb-2.5">ABA PayWay Transactions</h2>
+      <div class="border border-slate-200/80 rounded-2xl overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead class="bg-slate-50 text-left uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-3.5 py-2.5">Tran ID</th>
+              <th class="px-3.5 py-2.5">Option</th>
+              <th class="px-3.5 py-2.5">Status</th>
+              <th class="px-3.5 py-2.5">APV</th>
+              <th class="px-3.5 py-2.5">Bank Ref</th>
+              <th class="px-3.5 py-2.5">Created (UTC)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            {% for tx in order.transactions %}
+            <tr>
+              <td class="px-3.5 py-2.5 font-mono text-slate-800">{{ tx.tran_id }}</td>
+              <td class="px-3.5 py-2.5 text-slate-600">{{ tx.payment_option }}</td>
+              <td class="px-3.5 py-2.5 font-semibold text-slate-800">{{ tx.payway_status or tx.status }}</td>
+              <td class="px-3.5 py-2.5 font-mono text-slate-700">{{ tx.apv or '—' }}</td>
+              <td class="px-3.5 py-2.5 font-mono text-slate-700">{{ tx.bank_ref or '—' }}</td>
+              <td class="px-3.5 py-2.5 text-slate-500">{{ tx.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

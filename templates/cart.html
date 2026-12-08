@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Cart - MiniShop{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="text-2xl font-extrabold text-slate-900">Shopping Cart</h1>
+    <p class="text-sm text-slate-500 mt-0.5">Review your items before checking out with ABA PayWay.</p>
+  </div>
+  {% if items %}
+  <a href="{{ url_for('index') }}" class="text-sm font-medium text-brand-800 hover:text-brand-950 transition">&larr; Continue shopping</a>
+  {% endif %}
+</div>
+
+{% if not items %}
+  <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-12 text-center max-w-lg mx-auto">
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-4">
+      <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+      </svg>
+    </div>
+    <h2 class="font-display text-lg font-bold text-slate-900">Your cart is empty</h2>
+    <p class="text-sm text-slate-500 mt-1 mb-6">Add something you like from our shop to get started.</p>
+    <a href="{{ url_for('index') }}" class="inline-flex items-center justify-center bg-brand-900 text-white text-sm font-semibold px-6 py-2.5 rounded-xl hover:bg-brand-800 transition shadow-sm">
+      Browse products
+    </a>
+  </div>
+{% else %}
+<div class="grid lg:grid-cols-3 gap-6 items-start">
+  <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm divide-y divide-slate-100 overflow-hidden">
+    {% for it in items %}
+    <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+      <a href="{{ url_for('product_detail', product_id=it.product.id) }}" class="w-20 h-20 rounded-xl bg-slate-100 overflow-hidden shrink-0">
+        <img src="{{ it.product.image_url or 'https://placehold.co/200x200/f1f5f9/64748b?text=Item' }}"
+             alt="{{ it.product.name }}" class="w-full h-full object-cover">
+      </a>
+
+      <div class="flex-1 min-w-0">
+        <a href="{{ url_for('product_detail', product_id=it.product.id) }}"
+           class="font-display font-bold text-slate-900 hover:text-brand-800 transition block truncate">
+          {{ it.product.name }}
+        </a>
+        <p class="text-xs text-slate-500 mt-0.5">${{ '%.2f'|format(it.product.price) }} each</p>
+
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <form method="post" action="{{ url_for('cart_update', product_id=it.product.id) }}" class="flex items-center gap-2">
+            <input type="number" name="quantity" value="{{ it.qty }}" min="0" max="{{ it.product.stock }}"
+                   class="w-16 text-center border border-slate-200 rounded-lg px-2 py-1 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-700">
+            <button class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg transition">Update</button>
+          </form>
+
+          <form method="post" action="{{ url_for('cart_remove', product_id=it.product.id) }}">
+            <button class="text-xs font-medium text-slate-400 hover:text-rose-600 transition">Remove</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="sm:text-right shrink-0">
+        <p class="font-display font-bold text-base text-slate-900">${{ '%.2f'|format(it.subtotal) }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <aside class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4 lg:sticky lg:top-24">
+    <h2 class="font-display font-bold text-lg text-slate-900">Order Summary</h2>
+    <div class="space-y-2 text-sm">
+      <div class="flex justify-between text-slate-600">
+        <span>Subtotal</span>
+        <span>${{ '%.2f'|format(total) }}</span>
+      </div>
+      <div class="flex justify-between text-slate-600">
+        <span>Shipping</span>
+        <span class="text-emerald-600 font-medium">Free</span>
+      </div>
+    </div>
+    <div class="pt-4 border-t border-slate-100 flex justify-between items-baseline">
+      <span class="font-semibold text-slate-900">Total</span>
+      <span class="font-display text-2xl font-extrabold text-brand-900">${{ '%.2f'|format(total) }}</span>
+    </div>
+    <a href="{{ url_for('checkout') }}"
+       class="w-full inline-flex items-center justify-center gap-2 bg-brand-900 text-white font-semibold py-3 px-6 rounded-xl hover:bg-brand-800 transition shadow-sm">
+      Checkout &rarr;
+    </a>
+    <p class="text-[11px] text-center text-slate-400">Instant checkout via ABA PayWay (KHQR &amp; Visa / Mastercard)</p>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

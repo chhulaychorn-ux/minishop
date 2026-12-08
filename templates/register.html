@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Register - MiniShop{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto mt-4">
+  <form method="post" class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-7 sm:p-8 space-y-4">
+    <div class="space-y-1 pb-1">
+      <h1 class="font-display text-2xl font-extrabold text-slate-900">Create account</h1>
+      <p class="text-sm text-slate-500">Track orders and check out faster with ABA PayWay.</p>
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5" for="name">Full name</label>
+      <input id="name" name="name" required value="{{ form.get('name', '') }}" placeholder="Dara Sok"
+             class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-700 transition">
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5" for="email">Email</label>
+      <input id="email" type="email" name="email" required value="{{ form.get('email', '') }}" placeholder="you@example.com"
+             class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-700 transition">
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5" for="password">Password (min 6 characters)</label>
+      <input id="password" type="password" name="password" required minlength="6" placeholder="••••••••"
+             class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-700 transition">
+    </div>
+
+    <div>
+      <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1.5" for="confirm">Confirm password</label>
+      <input id="confirm" type="password" name="confirm" required placeholder="••••••••"
+             class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600/20 focus:border-brand-700 transition">
+    </div>
+
+    <button class="w-full bg-brand-900 text-white font-semibold py-3 rounded-xl hover:bg-brand-800 transition shadow-sm">
+      Register
+    </button>
+
+    <p class="text-sm text-center text-slate-500 pt-1">
+      Already registered? <a href="{{ url_for('login') }}" class="font-semibold text-brand-800 hover:text-brand-950 transition">Log in</a>
+    </p>
+  </form>
+</div>
+{% endblock %}

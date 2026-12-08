@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}My Orders - MiniShop{% endblock %}
+{% block content %}
+<div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 mb-6 flex items-center gap-4">
+  <span class="w-12 h-12 rounded-2xl bg-brand-900 text-white font-display font-extrabold text-lg flex items-center justify-center uppercase">
+    {{ customer.name[:1] }}
+  </span>
+  <div>
+    <h1 class="font-display text-xl font-extrabold text-slate-900">{{ customer.name }}</h1>
+    <p class="text-sm text-slate-500">{{ customer.email }}</p>
+  </div>
+</div>
+
+<div class="flex items-center justify-between mb-3">
+  <h2 class="font-display text-lg font-bold text-slate-900">My Orders</h2>
+  <span class="text-xs text-slate-500">{{ orders|length }} order{% if orders|length != 1 %}s{% endif %}</span>
+</div>
+
+<div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-x-auto">
+  <table class="w-full text-sm">
+    <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <tr>
+        <th class="px-4 py-3">Order</th>
+        <th class="px-4 py-3">Date (UTC)</th>
+        <th class="px-4 py-3">Status</th>
+        <th class="px-4 py-3">Total</th>
+        <th class="px-4 py-3 text-right">Action</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for o in orders %}
+      <tr class="hover:bg-slate-50/60 transition">
+        <td class="px-4 py-3.5 font-semibold text-slate-900">#{{ o.id }}</td>
+        <td class="px-4 py-3.5 text-slate-600">{{ o.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="px-4 py-3.5">
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold {% if o.payment_status == 'paid' %}bg-emerald-100 text-emerald-700{% elif o.payment_status == 'pending' %}bg-amber-100 text-amber-800{% else %}bg-rose-100 text-rose-700{% endif %}">
+            {{ (o.payment_status or 'pending')|capitalize }}
+          </span>
+        </td>
+        <td class="px-4 py-3.5 font-semibold text-slate-900">${{ '%.2f'|format(o.total) }}</td>
+        <td class="px-4 py-3.5 text-right space-x-3">
+          {% if o.payment_method == 'aba_payway' and o.payment_status == 'pending' %}
+          <a class="font-semibold text-brand-900 hover:underline" href="{{ url_for('payway_page', order_id=o.id) }}">Pay Now</a>
+          {% endif %}
+          <a class="font-medium text-slate-600 hover:text-slate-900 hover:underline" href="{{ url_for('confirmation', order_id=o.id) }}">View</a>
+        </td>
+      </tr>
+    {% else %}
+      <tr>
+        <td colspan="5" class="px-4 py-10 text-center text-slate-500">
+          You haven't placed any orders yet. <a href="{{ url_for('index') }}" class="font-semibold text-brand-800 hover:underline">Start shopping &rarr;</a>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

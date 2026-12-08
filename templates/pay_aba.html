@@ -1,0 +1,216 @@
+{% extends "base.html" %}
+{% block title %}ABA PayWay Payment - MiniShop{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-8 space-y-6">
+  <div class="flex items-start justify-between border-b border-slate-100 pb-4">
+    <div>
+      <h1 class="font-display text-xl font-extrabold text-slate-900">ABA PayWay Payment</h1>
+      <p class="text-xs text-slate-500 mt-1">
+        Order #{{ order.id }} · Ref <code id="payway-tran-ref" class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-slate-700">{{ order.payment_ref }}</code>
+      </p>
+    </div>
+    {% if payway_sandbox %}
+    <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">ABA Sandbox</span>
+    {% else %}
+    <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">ABA Bank</span>
+    {% endif %}
+  </div>
+
+  <div class="text-center space-y-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Amount due</p>
+      <p class="font-display text-4xl font-extrabold text-slate-900 mt-1">
+        ${{ '%.2f'|format(order.total) }} <span class="text-base font-semibold text-slate-400">USD</span>
+      </p>
+    </div>
+
+    {% if payway_mode == 'popup' %}
+    <p class="text-sm text-slate-600">
+      Pay securely inside the official <strong>ABA PayWay</strong> popup with <strong>ABA KHQR</strong>, <strong>ABA PAY</strong>, or <strong>Visa / Mastercard</strong>.
+    </p>
+    <button type="button" id="open-popup-btn"
+            class="w-full bg-brand-900 text-white py-3.5 px-5 rounded-xl font-semibold hover:bg-brand-800 transition shadow-sm">
+      Open ABA PayWay Checkout (KHQR / Visa / Mastercard)
+    </button>
+    {% else %}
+    <div id="payway-qr-box" class="{% if not payway.get('qr_image') %}hidden{% endif %} inline-block border border-slate-200 rounded-2xl p-2 bg-white shadow-sm">
+      <img id="payway-qr-img" src="{{ payway.get('qr_image', '') }}" alt="ABA PayWay KHQR" class="max-h-96 w-auto mx-auto rounded-xl object-contain">
+    </div>
+    <p class="text-sm text-slate-600">Scan with <strong>ABA Mobile</strong> or any KHQR-compatible banking app.</p>
+    <p class="text-xs text-slate-500"><span id="payway-countdown" class="font-semibold text-brand-900"></span></p>
+
+    <div id="payway-qr-missing" class="{% if payway.get('qr_image') %}hidden{% endif %} bg-rose-50 border border-rose-200 text-rose-700 text-sm rounded-xl p-4">
+      Unable to load ABA PayWay QR code right now — auto-retrying…
+    </div>
+
+    <div id="payway-deeplink-wrap" class="pt-1 {% if not payway.get('abapay_deeplink') %}hidden{% endif %}">
+      <a id="payway-deeplink" href="{{ payway.get('abapay_deeplink', '#') }}"
+         class="inline-block bg-brand-900 text-white text-sm font-semibold px-5 py-2.5 rounded-xl hover:bg-brand-800 transition">
+        Open in ABA Mobile App
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div id="payway-status-box" class="flex items-center justify-center gap-2.5 bg-brand-50 border border-brand-200/70 text-brand-900 text-xs font-medium rounded-xl px-4 py-3">
+    <span id="payway-status-dot" class="inline-block w-2 h-2 rounded-full bg-brand-600 animate-pulse"></span>
+    <span id="payway-status-text">Auto-checking ABA PayWay status every 3s…</span>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+    <button type="button" id="check-status-btn" class="bg-slate-900 text-white py-2.5 px-3 rounded-xl hover:bg-slate-800 text-xs font-semibold transition">
+      Check Status
+    </button>
+    <button type="button" id="retry-tx-btn" class="bg-brand-900 text-white py-2.5 px-3 rounded-xl hover:bg-brand-800 text-xs font-semibold transition">
+      {% if payway_mode == 'popup' %}New Payment Popup{% else %}Retry / New QR{% endif %}
+    </button>
+    <form method="post" action="{{ url_for('payway_cancel', order_id=order.id) }}" onsubmit="return confirm('Cancel this pending payment?');">
+      <button type="submit" class="w-full border border-slate-200 text-slate-600 py-2.5 px-3 rounded-xl hover:bg-slate-50 text-xs font-semibold transition">
+        Cancel
+      </button>
+    </form>
+  </div>
+</div>
+
+{% if payway_mode == 'popup' %}
+<div id="aba_main_modal" class="aba-modal">
+  <div class="aba-modal-content">
+    <form method="POST" target="aba_webservice" action="{{ popup.get('action_url', '') }}" id="aba_merchant_request">
+      {% for k, v in popup.get('fields', {}).items() %}
+      <input type="hidden" name="{{ k }}" value="{{ v }}">
+      {% endfor %}
+    </form>
+  </div>
+</div>
+<script src="https://checkout.payway.com.kh/plugins/checkout2-0.js"></script>
+{% endif %}
+
+<script>
+  const paywayMode = {{ payway_mode|tojson }};
+  const statusUrl = {{ url_for('api_payway_status', order_id=order.id)|tojson }};
+  const retryUrl = {{ url_for('api_payway_retry', order_id=order.id)|tojson }};
+  const statusBox = document.getElementById('payway-status-box');
+  const statusDot = document.getElementById('payway-status-dot');
+  const statusText = document.getElementById('payway-status-text');
+  const checkBtn = document.getElementById('check-status-btn');
+  const retryBtn = document.getElementById('retry-tx-btn');
+  const tranRef = document.getElementById('payway-tran-ref');
+
+  const qrBox = document.getElementById('payway-qr-box');
+  const qrImg = document.getElementById('payway-qr-img');
+  const qrMissing = document.getElementById('payway-qr-missing');
+  const countdownEl = document.getElementById('payway-countdown');
+  const dlWrap = document.getElementById('payway-deeplink-wrap');
+  const dlLink = document.getElementById('payway-deeplink');
+  const abaForm = document.getElementById('aba_merchant_request');
+  const openPopupBtn = document.getElementById('open-popup-btn');
+
+  let expiresAtMs = Date.now() + ({{ payway.get('expires_in', 900) }} || 900) * 1000;
+  let polling = true, checkingNow = false, retryingNow = false;
+  let pollTimer = null, countdownTimer = null, checkCount = 0, consecutiveErrors = 0;
+
+  function openAbaPopup() {
+    if (typeof AbaPayway !== 'undefined' && typeof AbaPayway.checkout === 'function') {
+      AbaPayway.checkout();
+    } else {
+      let tries = 0;
+      const t = setInterval(() => {
+        tries += 1;
+        if (typeof AbaPayway !== 'undefined' && typeof AbaPayway.checkout === 'function') { clearInterval(t); AbaPayway.checkout(); }
+        else if (tries > 25) clearInterval(t);
+      }, 200);
+    }
+  }
+  function startCountdown(seconds) {
+    if (!countdownEl) return;
+    if (countdownTimer) clearInterval(countdownTimer);
+    expiresAtMs = Date.now() + (seconds > 0 ? seconds : 900) * 1000;
+    function tick() {
+      const rem = Math.max(0, Math.ceil((expiresAtMs - Date.now()) / 1000));
+      countdownEl.textContent = `QR expires in ${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`;
+      if (rem <= 0 && polling && !retryingNow) retryTransaction('QR expired — regenerating…');
+    }
+    tick();
+    countdownTimer = setInterval(tick, 1000);
+  }
+  function scheduleNext(ms) { if (!polling) return; if (pollTimer) clearTimeout(pollTimer); pollTimer = setTimeout(() => checkPaymentStatus(false), ms); }
+  async function retryTransaction(reason) {
+    if (!polling || retryingNow) return;
+    retryingNow = true;
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    retryBtn.disabled = true;
+    statusText.textContent = reason || 'Generating a new ABA PayWay transaction…';
+    try {
+      const resp = await fetch(retryUrl, { method: 'POST', headers: { 'Accept': 'application/json' } });
+      const data = await resp.json();
+      if (data.paid && data.redirect) { polling = false; window.location.href = data.redirect; return; }
+      if (!resp.ok || !data.ok) {
+        statusText.textContent = (data.error || 'Retry failed') + ' — retrying in 4s…';
+        retryingNow = false; retryBtn.disabled = false;
+        pollTimer = setTimeout(() => retryTransaction('Auto-retrying…'), 4000);
+        return;
+      }
+      checkCount = 0; consecutiveErrors = 0; tranRef.textContent = data.tran_id || '';
+      if (paywayMode === 'popup' && abaForm && data.fields) {
+        abaForm.action = data.action_url || abaForm.action;
+        abaForm.innerHTML = '';
+        for (const [k, v] of Object.entries(data.fields)) { const inp = document.createElement('input'); inp.type = 'hidden'; inp.name = k; inp.value = v; abaForm.appendChild(inp); }
+        statusText.textContent = `New transaction ready (${data.tran_id}) — opening ABA PayWay popup…`;
+        openAbaPopup();
+      } else {
+        startCountdown(data.expires_in || 900);
+        if (data.qr_image && qrImg) { qrImg.src = data.qr_image; qrBox.classList.remove('hidden'); qrMissing.classList.add('hidden'); }
+        if (data.abapay_deeplink && dlLink) { dlLink.href = data.abapay_deeplink; dlWrap.classList.remove('hidden'); }
+        statusText.textContent = `New QR ready (${data.tran_id}) — auto-checking status…`;
+      }
+      scheduleNext(3000);
+    } catch (e) {
+      statusText.textContent = 'Network error — auto-retrying in 4s…';
+      pollTimer = setTimeout(() => retryTransaction('Auto-retrying…'), 4000);
+    } finally { retryingNow = false; retryBtn.disabled = false; }
+  }
+  async function checkPaymentStatus(manual) {
+    if (!polling || checkingNow || retryingNow) return;
+    checkingNow = true; checkCount += 1;
+    if (manual) { checkBtn.disabled = true; checkBtn.textContent = 'Checking…'; }
+    let nextDelay = 3000;
+    try {
+      const resp = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json(); consecutiveErrors = 0;
+      if (data.paid && data.redirect) {
+        polling = false;
+        statusBox.className = 'flex items-center justify-center gap-2.5 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-semibold rounded-xl px-4 py-3';
+        statusDot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-600';
+        statusText.textContent = 'Payment approved! Redirecting to your receipt…';
+        window.location.href = data.redirect;
+        return;
+      }
+      if (data.status === 'failed') { checkingNow = false; retryTransaction('Transaction declined/failed — creating a new ABA PayWay session…'); return; }
+      if (data.status === 'cancelled') {
+        polling = false;
+        statusBox.className = 'flex items-center justify-center gap-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold rounded-xl px-4 py-3';
+        statusDot.className = 'inline-block w-2 h-2 rounded-full bg-rose-600';
+        statusText.textContent = 'Payment cancelled.';
+        return;
+      }
+      statusText.textContent = `Auto-checking ABA PayWay (#${checkCount} · ${data.payway_status || 'PENDING'})…`;
+    } catch (err) {
+      consecutiveErrors += 1; nextDelay = Math.min(3000 + consecutiveErrors * 1000, 8000);
+      statusText.textContent = `Connection hiccup (#${checkCount}) — auto-retrying in ${Math.round(nextDelay / 1000)}s…`;
+    } finally {
+      checkingNow = false;
+      if (manual) { checkBtn.disabled = false; checkBtn.textContent = 'Check Status'; }
+      if (polling && !retryingNow) scheduleNext(nextDelay);
+    }
+  }
+  checkBtn.addEventListener('click', () => checkPaymentStatus(true));
+  retryBtn.addEventListener('click', () => retryTransaction('Creating new ABA PayWay transaction…'));
+  if (openPopupBtn) {
+    openPopupBtn.addEventListener('click', () => openAbaPopup());
+    window.addEventListener('load', () => setTimeout(openAbaPopup, 600));
+    scheduleNext(3000);
+  } else if (qrImg && !qrImg.getAttribute('src')) { retryTransaction('Loading ABA PayWay QR…'); }
+  else { startCountdown({{ payway.get('expires_in', 900) }} || 900); scheduleNext(3000); }
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+databases:
+  - name: minishop-db
+    databaseName: minishop
+    user: minishop
+    plan: free
+
+services:
+  - type: web
+    name: minishop
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn --preload --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60 app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: minishop-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PAYWAY_MERCHANT_ID
+        sync: false
+      - key: PAYWAY_API_KEY
+        sync: false
+      - key: PAYWAY_API_URL
+        value: https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase
+      - key: PAYWAY_CHECKOUT_MODE
+        value: popup
+      - key: PAYWAY_PUBLIC_URL
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} - MiniShop{% endblock %}
+{% block content %}
+<div class="max-w-2xl mx-auto bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 sm:p-10 space-y-6">
+  <div class="text-center space-y-2">
+    {% if order.payment_status == 'paid' %}
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <h1 class="font-display text-2xl font-extrabold text-slate-900">Thank you, {{ order.customer_name }}!</h1>
+    <p class="text-sm text-slate-500">Your order <strong class="text-slate-800">#{{ order.id }}</strong> has been confirmed.</p>
+    {% elif order.payment_status == 'pending' %}
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </div>
+    <h1 class="font-display text-2xl font-extrabold text-slate-900">Payment Pending</h1>
+    <p class="text-sm text-slate-500">Order <strong class="text-slate-800">#{{ order.id }}</strong> is awaiting ABA PayWay payment.</p>
+    {% else %}
+    <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+      <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </div>
+    <h1 class="font-display text-2xl font-extrabold text-slate-900">Payment {{ (order.payment_status or 'incomplete')|capitalize }}</h1>
+    <p class="text-sm text-slate-500">Order <strong class="text-slate-800">#{{ order.id }}</strong> was not completed.</p>
+    {% endif %}
+  </div>
+
+  <div class="border border-slate-200/80 rounded-2xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr><th class="px-4 py-3">Item</th><th class="px-4 py-3">Qty</th><th class="px-4 py-3 text-right">Subtotal</th></tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for it in order.items %}
+        <tr>
+          <td class="px-4 py-3 font-medium text-slate-900">{{ it.product_name }}</td>
+          <td class="px-4 py-3 text-slate-600">{{ it.quantity }}</td>
+          <td class="px-4 py-3 text-right font-medium text-slate-900">${{ '%.2f'|format(it.subtotal) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot class="bg-slate-50/70 border-t border-slate-200/80">
+        <tr>
+          <td class="px-4 py-3 font-bold text-slate-900" colspan="2">Total</td>
+          <td class="px-4 py-3 text-right font-display text-lg font-extrabold text-brand-900">${{ '%.2f'|format(order.total) }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <div class="bg-slate-50 rounded-2xl p-5 grid sm:grid-cols-2 gap-4 text-sm text-slate-700">
+    <div class="space-y-1.5">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Customer</p>
+      <p><strong class="text-slate-900">Email:</strong> {{ order.email }}</p>
+      <p><strong class="text-slate-900">Phone:</strong> {{ order.phone }}</p>
+      <p class="whitespace-pre-line"><strong class="text-slate-900">Ship to:</strong> {{ order.address }}</p>
+    </div>
+    <div class="space-y-1.5">
+      <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Payment</p>
+      <p class="font-semibold text-slate-900">{{ order.payment_text }}</p>
+      <p>
+        {% if order.payment_status == 'paid' %}
+        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Paid</span>
+        {% elif order.payment_status == 'pending' %}
+        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Pending</span>
+        {% elif order.payment_status %}
+        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">{{ order.payment_status|capitalize }}</span>
+        {% endif %}
+      </p>
+      {% if order.payment_ref %}
+      <p class="text-xs text-slate-500 font-mono">ref {{ order.payment_ref }}{% if order.payment_apv %} · APV {{ order.payment_apv }}{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="flex flex-wrap justify-center gap-3 pt-2">
+    {% if order.payment_method == 'aba_payway' and order.payment_status == 'pending' %}
+    <a href="{{ url_for('payway_page', order_id=order.id) }}" class="bg-brand-900 text-white text-sm font-semibold px-6 py-2.5 rounded-xl hover:bg-brand-800 transition shadow-sm">
+      Complete ABA PayWay Payment
+    </a>
+    {% endif %}
+    <a href="{{ url_for('index') }}" class="bg-slate-900 text-white text-sm font-semibold px-6 py-2.5 rounded-xl hover:bg-slate-800 transition shadow-sm">
+      Continue shopping
+    </a>
+  </div>
+</div>
+{% endblock %}
